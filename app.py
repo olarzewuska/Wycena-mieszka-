@@ -1,7 +1,10 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import joblib
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.ensemble import RandomForestRegressor
 
 st.set_page_config(page_title="Wycena Mieszkań – Data Science", page_icon="🏠", layout="wide")
 
@@ -10,11 +13,28 @@ def load_data():
     return pd.read_csv("mieszkania_clean.csv")
 
 @st.cache_resource
-def load_model():
-    return joblib.load("model_mieszkania.pkl")
+def train_model(df):
+    features = ['powierzchnia', 'liczba_pokoi', 'odleglosc_centrum_km', 'rok_budowy', 'pietro', 'standard', 'miejsce_parkingowe']
+    X = df[features]
+    y = df['cena']
+
+    num_features = ['powierzchnia', 'liczba_pokoi', 'odleglosc_centrum_km', 'rok_budowy', 'pietro', 'miejsce_parkingowe']
+    cat_features = ['standard']
+
+    preprocessor = ColumnTransformer(transformers=[
+        ('num', StandardScaler(), num_features),
+        ('cat', OneHotEncoder(handle_unknown='ignore'), cat_features)
+    ])
+
+    model = Pipeline([
+        ('prep', preprocessor),
+        ('model', RandomForestRegressor(n_estimators=200, random_state=42))
+    ])
+    model.fit(X, y)
+    return model
 
 df = load_data()
-model = load_model()
+model = train_model(df)
 
 st.title("🏠 Prognozowanie Cen Mieszkań")
 st.markdown("Interaktywny dashboard analityczny oraz kalkulator wyceny oparty na modelu **Random Forest**.")
